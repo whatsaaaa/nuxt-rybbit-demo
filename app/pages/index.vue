@@ -57,8 +57,9 @@ onMounted(() => {
       <p class="ws-callout__title">Rybbit is not set up</p>
       <p>
         Add a site in your Rybbit dashboard, copy its site ID into
-        <code>NUXT_PUBLIC_RYBBIT_SITE_ID</code> in <code>.env</code> and restart the app. Until then
-        the page loads no Rybbit script and the buttons do nothing. The README has the steps.
+        <code>NUXT_PUBLIC_RYBBIT_SITE_ID</code> in <code>.env</code> and restart
+        <code>pnpm dev</code>, or run <code>pnpm build</code> again. Until then the page loads no
+        Rybbit script and the buttons do nothing. The README has the steps.
       </p>
     </aside>
 
