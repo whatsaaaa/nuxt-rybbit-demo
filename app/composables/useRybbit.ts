@@ -3,17 +3,19 @@ interface RybbitClient {
   identify: (userId: string, traits?: Record<string, unknown>) => void
   setTraits: (traits: Record<string, unknown>) => void
   error: (error: Error, context?: Record<string, unknown>) => void
-  flag: (key: string, fallback: boolean) => boolean | Promise<boolean>
-  onReady: (callback: (rybbit: RybbitClient) => void) => void
+  flag: (key: string, fallback: boolean) => boolean
 }
 
-/** Rybbit's calls for the page. They do nothing until the script has loaded. */
+/**
+ * Rybbit's calls for the page. Each waits for the script, and for Rybbit's own setup after it:
+ * they do nothing at all only when there is no site ID.
+ */
 export function useRybbit() {
   const { rybbit } = useRuntimeConfig().public
   const enabled = Boolean(rybbit.siteId)
 
-  // The user the page signed in, which the status line shows. window.rybbit.getUserId() reads it
-  // back from localStorage, so it survives a reload.
+  // The user the page signed in, which the status line shows. Rybbit keeps it in localStorage, so
+  // it survives a reload.
   const userId = useState<string | null>('rybbit-user-id', () => null)
 
   if (!enabled) {
@@ -39,39 +41,39 @@ export function useRybbit() {
     scriptOptions: { trigger: 'onNuxtReady' },
   })
 
-  // The wrapper has no wrapper for these: they go to window.rybbit once the script has loaded
-  function withClient(call: (client: RybbitClient) => void) {
-    script.onLoaded(() => call(window.rybbit as unknown as RybbitClient))
+  /**
+   * Runs a call once Rybbit is ready. When the script's load event fires, window.rybbit is still
+   * a stub that queues calls and answers getUserId with null: onReady is what waits for its
+   * configuration, and hands over the real client.
+   */
+  function whenReady(call: (client: RybbitClient) => void) {
+    script.onLoaded((api) => {
+      ;(window.rybbit as unknown as { onReady: (callback: typeof call) => void }).onReady(
+        (client) => {
+          call(client)
+          userId.value = api.getUserId()
+        },
+      )
+    })
   }
 
-  function syncUser() {
-    userId.value = window.rybbit?.getUserId() ?? null
-  }
-
-  if (import.meta.client) script.onLoaded(syncUser)
+  if (import.meta.client) whenReady(() => {})
 
   return {
     enabled,
     userId,
     event: script.proxy.event,
-    identify(id: string, traits?: Record<string, unknown>) {
-      // The wrapper's identify takes no traits
-      withClient((client) => {
-        client.identify(id, traits)
-        syncUser()
-      })
-    },
-    setTraits: (traits: Record<string, unknown>) =>
-      withClient((client) => client.setTraits(traits)),
+    // The wrapper's identify takes no traits
+    identify: (id: string, traits?: Record<string, unknown>) =>
+      whenReady((client) => client.identify(id, traits)),
+    // The wrapper has no setTraits, error or flag
+    setTraits: (traits: Record<string, unknown>) => whenReady((client) => client.setTraits(traits)),
     clearUserId() {
-      withClient(() => {
-        window.rybbit.clearUserId()
-        syncUser()
-      })
+      script.proxy.clearUserId()
+      whenReady(() => {})
     },
     error: (error: Error, context?: Record<string, unknown>) =>
-      withClient((client) => client.error(error, context)),
-    onReady: (callback: (client: RybbitClient) => void) =>
-      withClient((client) => client.onReady(callback)),
+      whenReady((client) => client.error(error, context)),
+    onReady: whenReady,
   }
 }

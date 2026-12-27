@@ -6,7 +6,7 @@ const subscribed = ref(false)
 const bannerOn = ref(false)
 
 function subscribe() {
-  // Rybbit has already counted the click: data-rybbit-event on the form does it
+  // Rybbit has already counted the click: data-rybbit-event on the button does it
   subscribed.value = true
   email.value = ''
 }
@@ -36,8 +36,8 @@ function reportError() {
 }
 
 onMounted(() => {
-  rybbit.onReady(async (client) => {
-    bannerOn.value = await client.flag('new_banner', false)
+  rybbit.onReady((client) => {
+    bannerOn.value = client.flag('new_banner', false)
   })
 })
 </script>
@@ -81,7 +81,7 @@ onMounted(() => {
         <h2 id="events-title" class="ws-prompt">2. Events</h2>
         <p class="mt-2 text-body-sm text-text-secondary">
           One event from code, <code>rybbit.event('add_to_cart', { plan: 'pro' })</code>, and one
-          from markup, <code>data-rybbit-event="newsletter_signup"</code> on the form.
+          from markup, <code>data-rybbit-event="newsletter_signup"</code> on the Subscribe button.
         </p>
         <UButton
           class="mt-4"
@@ -90,15 +90,11 @@ onMounted(() => {
           label="Add to cart"
           @click="rybbit.event('add_to_cart', { plan: 'pro' })"
         />
-        <form
-          class="mt-4 flex items-end gap-3"
-          data-rybbit-event="newsletter_signup"
-          @submit.prevent="subscribe"
-        >
+        <form class="mt-4 flex items-end gap-3" @submit.prevent="subscribe">
           <UFormField label="Email" name="email">
             <UInput v-model="email" type="email" required autocomplete="off" />
           </UFormField>
-          <UButton type="submit" label="Subscribe" />
+          <UButton type="submit" label="Subscribe" data-rybbit-event="newsletter_signup" />
         </form>
         <p v-if="subscribed" class="mt-2 text-body-sm">Subscribed.</p>
       </section>

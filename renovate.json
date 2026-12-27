@@ -1,4 +1,17 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["github>whatsaaaa/.github"]
+  "extends": ["github>whatsaaaa/.github"],
+  "packageRules": [
+    {
+      "description": "The databases and Caddy follow Rybbit's own docker-compose.yml by hand, so only Rybbit's two images are bumped, together",
+      "matchManagers": ["docker-compose"],
+      "enabled": false
+    },
+    {
+      "matchManagers": ["docker-compose"],
+      "matchPackageNames": ["ghcr.io/rybbit-io/**"],
+      "groupName": "rybbit",
+      "enabled": true
+    }
+  ]
 }

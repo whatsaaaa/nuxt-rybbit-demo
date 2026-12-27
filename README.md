@@ -7,10 +7,10 @@ A one-page Nuxt demo of [Rybbit](https://rybbit.com/), the open source web analy
 ## What it shows
 
 1. **Pageviews.** Rybbit counts the home page and the About page, and every route change in between, on its own. The page only has a link to follow.
-2. **Events.** _Add to cart_ calls `rybbit.event('add_to_cart', { plan: 'pro' })`. _Subscribe_ sends `newsletter_signup` with no code at all: the form carries `data-rybbit-event="newsletter_signup"`.
+2. **Events.** _Add to cart_ calls `rybbit.event('add_to_cart', { plan: 'pro' })`. _Subscribe_ sends `newsletter_signup` with no code at all: the Subscribe button carries `data-rybbit-event="newsletter_signup"`.
 3. **Users.** _Sign in as Marko Petrović_ calls `identify('marko', { name, email, plan: 'free' })`, _Upgrade to Pro_ calls `setTraits({ plan: 'pro' })`, and _Sign out_ calls `clearUserId()`. The status line at the bottom shows `getUserId()`, or `anonymous`.
 4. **Errors.** _Throw an error_ throws one nothing catches, which Rybbit's error capture reports. _Report a caught error_ calls `rybbit.error(error, { feature: 'checkout' })`.
-5. **Feature flag.** The page asks `rybbit.onReady((rybbit) => rybbit.flag('new_banner', false))` and shows a banner while the flag is on.
+5. **Feature flag.** The page asks `rybbit.onReady((r) => r.flag('new_banner', false))` and shows a banner while the flag is on.
 
 The page is English, in the design system's terminal window, with the tab bar, the status line and the rose-pine theme.
 
@@ -19,7 +19,7 @@ The page is English, in the design system's terminal window, with the tab bar, t
 `app/composables/useRybbit.ts` is the only file that talks to Rybbit.
 
 - [`@nuxt/scripts`](https://scripts.nuxt.com/scripts/analytics/rybbit-analytics) loads Rybbit's script from `<host>/api/script.js` once Nuxt is ready, and wraps `pageview`, `event`, `identify` and `clearUserId`. A call made before the script has loaded waits for it.
-- The wrapper lacks `identify` with traits, `setTraits`, `error`, `flag` and `onReady`, so the composable calls them on `window.rybbit` after the script has loaded. Each call says which wrapper is missing.
+- The wrapper lacks `identify` with traits, `setTraits`, `error`, `flag` and `onReady`, so the composable calls them on `window.rybbit` once Rybbit is ready: when the script has loaded and Rybbit has fetched its settings, which is when `getUserId()` and `flag()` start to answer. Each call says which wrapper is missing.
 - The host and the site ID are `runtimeConfig.public.rybbit`, set from `NUXT_PUBLIC_RYBBIT_HOST` and `NUXT_PUBLIC_RYBBIT_SITE_ID`. With no site ID the page shows a callout and loads no script.
 
 ## Run it locally
