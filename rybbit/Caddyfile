@@ -1,0 +1,14 @@
+# One address for Rybbit's dashboard and its API, so the browser makes no cross-origin call
+{
+	auto_https off
+}
+
+:8080 {
+	handle /api/* {
+		reverse_proxy backend:3001
+	}
+
+	handle {
+		reverse_proxy client:3002
+	}
+}
