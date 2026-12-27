@@ -1,0 +1,37 @@
+@import '@whatsaaaa/ui-vue/index.css';
+
+/*
+ * The window: on a wide screen it fills the screen and its content scrolls inside it, on a
+ * phone it grows with the content and the page scrolls.
+ */
+body {
+  min-height: 100dvh;
+  padding: var(--ws-space-20);
+}
+
+.window {
+  height: calc(100dvh - 2 * var(--ws-space-20));
+  max-width: var(--ws-size-frame);
+  margin-inline: auto;
+}
+
+.window-main {
+  position: relative;
+  min-height: 0;
+  overflow: auto;
+}
+
+@media (width < 64rem) {
+  body {
+    padding: var(--ws-space-12);
+  }
+
+  .window {
+    height: auto;
+    min-height: calc(100dvh - 2 * var(--ws-space-12));
+  }
+
+  .window-main {
+    overflow: visible;
+  }
+}

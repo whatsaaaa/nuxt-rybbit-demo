@@ -1,0 +1,183 @@
+# Rybbit v2.10.0 for the demo, on http://localhost:8080. Its secret comes from .env.
+#
+#   docker compose up -d       starts it
+#   docker compose down        stops it; the volumes keep the data
+#   docker compose down -v     stops it and deletes the data
+#
+# Only Caddy publishes a port, on this computer alone. The databases and Rybbit's two servers
+# are reachable inside the project's network, so their passwords stay at Rybbit's defaults.
+# Adapted from Rybbit's own docker-compose.yml.
+# The project's name keeps the volumes' names the same whatever the folder is called
+name: nuxt-rybbit-demo
+
+services:
+  caddy:
+    image: caddy:2.11.9
+    ports:
+      - '127.0.0.1:8080:8080'
+    volumes:
+      - ./rybbit/Caddyfile:/etc/caddy/Caddyfile:ro
+    depends_on:
+      - backend
+      - client
+
+  backend:
+    image: ghcr.io/rybbit-io/rybbit-backend:v2.10.0
+    environment:
+      NODE_ENV: production
+      CLICKHOUSE_HOST: http://clickhouse:8123
+      CLICKHOUSE_DB: analytics
+      CLICKHOUSE_PASSWORD: frog
+      CLICKHOUSE_QUERY_PASSWORD: frog
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: analytics
+      POSTGRES_USER: frog
+      POSTGRES_PASSWORD: frog
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_PASSWORD: changeme
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?Set BETTER_AUTH_SECRET in .env}
+      BASE_URL: http://localhost:8080
+      DISABLE_TELEMETRY: 'true'
+      # One worker is enough for a demo, and keeps the memory down
+      CLUSTER_WORKERS: 1
+    depends_on:
+      clickhouse:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test:
+        ['CMD', 'wget', '--no-verbose', '--tries=1', '--spider', 'http://127.0.0.1:3001/api/health']
+      interval: 3s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  client:
+    image: ghcr.io/rybbit-io/rybbit-client:v2.10.0
+    environment:
+      NODE_ENV: production
+      NEXT_PUBLIC_BACKEND_URL: http://localhost:8080
+    depends_on:
+      - backend
+
+  clickhouse:
+    image: clickhouse/clickhouse-server:26.3.62.3
+    volumes:
+      - clickhouse-data:/var/lib/clickhouse
+    configs:
+      - source: clickhouse_network
+        target: /etc/clickhouse-server/config.d/network.xml
+      - source: clickhouse_logging
+        target: /etc/clickhouse-server/config.d/logging_rules.xml
+      - source: clickhouse_resource_limits
+        target: /etc/clickhouse-server/config.d/resource_limits.xml
+      # Profile settings are read from users.d only, not config.d
+      - source: clickhouse_user_settings
+        target: /etc/clickhouse-server/users.d/user_settings.xml
+    environment:
+      CLICKHOUSE_DB: analytics
+      CLICKHOUSE_USER: default
+      CLICKHOUSE_PASSWORD: frog
+      # Lets the backend create the least-privilege user it queries with
+      CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: 1
+    healthcheck:
+      test: ['CMD', 'wget', '--no-verbose', '--tries=1', '--spider', 'http://localhost:8123/ping']
+      interval: 3s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  postgres:
+    image: postgres:17.4
+    environment:
+      POSTGRES_USER: frog
+      POSTGRES_PASSWORD: frog
+      POSTGRES_DB: analytics
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U frog -d analytics']
+      interval: 3s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  redis:
+    image: redis:8.6.4-alpine
+    # noeviction keeps Rybbit's session keys from being dropped, and appendonly keeps them across
+    # a restart
+    command:
+      [redis-server, --requirepass, changeme, --appendonly, 'yes', --maxmemory-policy, noeviction]
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', '-a', 'changeme', '--no-auth-warning', 'ping']
+      interval: 3s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+
+volumes:
+  clickhouse-data:
+  postgres-data:
+  redis-data:
+
+configs:
+  clickhouse_network:
+    content: |
+      <clickhouse>
+          <listen_host>0.0.0.0</listen_host>
+      </clickhouse>
+
+  clickhouse_logging:
+    content: |
+      <clickhouse>
+        <logger>
+            <level>warning</level>
+            <console>true</console>
+        </logger>
+        <query_thread_log remove="remove"/>
+        <query_log remove="remove"/>
+        <query_views_log remove="remove"/>
+        <query_metric_log remove="remove"/>
+        <error_log remove="remove"/>
+        <opentelemetry_span_log remove="remove"/>
+        <text_log remove="remove"/>
+        <trace_log remove="remove"/>
+        <metric_log remove="remove"/>
+        <asynchronous_metric_log remove="remove"/>
+        <session_log remove="remove"/>
+        <part_log remove="remove"/>
+        <latency_log remove="remove"/>
+        <processors_profile_log remove="remove"/>
+      </clickhouse>
+
+  clickhouse_resource_limits:
+    content: |
+      <clickhouse>
+        <max_server_memory_usage_to_ram_ratio>0.80</max_server_memory_usage_to_ram_ratio>
+        <concurrent_threads_soft_limit_ratio_to_cores>1</concurrent_threads_soft_limit_ratio_to_cores>
+        <merges_mutations_memory_usage_to_ram_ratio>0.25</merges_mutations_memory_usage_to_ram_ratio>
+      </clickhouse>
+
+  clickhouse_user_settings:
+    content: |
+      <clickhouse>
+        <profiles>
+          <default>
+            <enable_json_type>1</enable_json_type>
+            <async_insert>1</async_insert>
+            <wait_for_async_insert>1</wait_for_async_insert>
+            <log_queries>0</log_queries>
+            <log_query_threads>0</log_query_threads>
+            <log_processors_profiles>0</log_processors_profiles>
+            <max_memory_usage>32000000000</max_memory_usage>
+            <max_threads>16</max_threads>
+          </default>
+        </profiles>
+      </clickhouse>
