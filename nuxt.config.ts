@@ -1,6 +1,13 @@
 import { theme } from '@whatsaaaa/ui-vue'
 import { colorModeInitScript } from '@whatsaaaa/ui-vue/color-mode'
 
+// Read here, not only through runtimeConfig, because @nuxt/scripts resolves the script's address
+// while it builds: given the host at run time, it would load Rybbit Cloud's script instead
+const rybbit = {
+  host: process.env.NUXT_PUBLIC_RYBBIT_HOST || 'http://localhost:8080',
+  siteId: process.env.NUXT_PUBLIC_RYBBIT_SITE_ID || '',
+}
+
 // https://nuxt.com/docs/api/configuration/nuxt-config
 export default defineNuxtConfig({
   modules: ['@nuxt/ui', '@nuxt/scripts'],
@@ -18,11 +25,23 @@ export default defineNuxtConfig({
     public: {
       // Set from NUXT_PUBLIC_RYBBIT_HOST and NUXT_PUBLIC_RYBBIT_SITE_ID in .env. Without a site
       // ID the page loads no Rybbit script.
-      rybbit: {
-        host: 'http://localhost:8080',
-        siteId: '',
-      },
+      rybbit,
     },
+  },
+  scripts: {
+    registry: rybbit.siteId
+      ? {
+          rybbitAnalytics: [
+            {
+              siteId: rybbit.siteId,
+              analyticsHost: `${rybbit.host}/api`,
+              // Rybbit serves script.js without CORS headers, which a crossorigin script needs
+              scriptInput: { crossorigin: false },
+            },
+            { trigger: 'onNuxtReady', bundle: false },
+          ],
+        }
+      : {},
   },
   app: {
     head: {

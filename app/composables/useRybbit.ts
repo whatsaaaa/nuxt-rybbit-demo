@@ -11,8 +11,7 @@ interface RybbitClient {
  * they do nothing at all only when there is no site ID.
  */
 export function useRybbit() {
-  const { rybbit } = useRuntimeConfig().public
-  const enabled = Boolean(rybbit.siteId)
+  const enabled = Boolean(useRuntimeConfig().public.rybbit.siteId)
 
   // The user the page signed in, which the status line shows. Rybbit keeps it in localStorage, so
   // it survives a reload.
@@ -33,13 +32,9 @@ export function useRybbit() {
     }
   }
 
-  // The wrapper loads the script once, after Nuxt is ready, and queues pageview, event, identify
-  // and clearUserId until it has
-  const script = useScriptRybbitAnalytics({
-    siteId: rybbit.siteId,
-    analyticsHost: `${rybbit.host}/api`,
-    scriptOptions: { trigger: 'onNuxtReady' },
-  })
+  // The wrapper loads the script once, after Nuxt is ready (scripts.registry in nuxt.config.ts),
+  // and queues pageview, event, identify and clearUserId until it has
+  const script = useScriptRybbitAnalytics()
 
   /**
    * Runs a call once Rybbit is ready. When the script's load event fires, window.rybbit is still

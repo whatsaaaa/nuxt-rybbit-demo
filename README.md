@@ -20,7 +20,8 @@ The page is English, in the design system's terminal window, with the tab bar, t
 
 - [`@nuxt/scripts`](https://scripts.nuxt.com/scripts/analytics/rybbit-analytics) loads Rybbit's script from `<host>/api/script.js` once Nuxt is ready, and wraps `pageview`, `event`, `identify` and `clearUserId`. A call made before the script has loaded waits for it.
 - The wrapper lacks `identify` with traits, `setTraits`, `error`, `flag` and `onReady`, so the composable calls them on `window.rybbit` once Rybbit is ready: when the script has loaded and Rybbit has fetched its settings, which is when `getUserId()` and `flag()` start to answer. Each call says which wrapper is missing.
-- The host and the site ID are `runtimeConfig.public.rybbit`, set from `NUXT_PUBLIC_RYBBIT_HOST` and `NUXT_PUBLIC_RYBBIT_SITE_ID`. With no site ID the page shows a callout and loads no script.
+- The host and the site ID are `runtimeConfig.public.rybbit`, set from `NUXT_PUBLIC_RYBBIT_HOST` and `NUXT_PUBLIC_RYBBIT_SITE_ID`. `nuxt.config.ts` reads them too, when the app starts or builds, to tell `@nuxt/scripts` where Rybbit's script is, so restart the app after you change either. With no site ID the page shows a callout and loads no script.
+- Rybbit serves `script.js` without CORS headers, so the script tag has no `crossorigin` attribute (`scriptInput: { crossorigin: false }`), and the script is loaded from the Rybbit host rather than bundled into the build.
 
 ## Run it locally
 
